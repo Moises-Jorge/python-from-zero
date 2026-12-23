@@ -18,47 +18,64 @@ side effect when modules are imported.
 import sys
 from pathlib import Path
 from random import randint
-# Allows importing ex_2_3 from the folder above (stage-02)
-sys.path.append(str(Path(__file__).resolve().parent.parent))
-from game import calculate_stats, build_match_record
+from input_utils import read_number
 from storage import load_history, save_match
-from ex_2_3 import read_number
+from game import (
+    MAX_ATTEMPTS,
+    MAX_NUMBER,
+    MIN_NUMBER,
+    build_match_record,
+    calculate_stats,
+    evaluate_guess,
+    is_game_over,
+)
 
 def run_game() -> None:
     history_file = Path(__file__).resolve().parent / "game_history.json"
-    history_loaded = load_history(history_file)
+    history_loaded, backup_path = load_history(history_file)
+
+    if backup_path is not None:
+        print(
+            f"Warning: Corrupted history file backed up to '{backup_path.name}'. Starting fresh!\n"
+        )
 
     total_games, wins, win_rate = calculate_stats(history_loaded)
     print(f"Games played: {total_games} | Wins: {wins} | Win rate: {win_rate:.1f}%\n")
 
-    # Game data
-    pc_num = randint(1, 20)
-    counter = 1
+    secret = randint(MIN_NUMBER, MAX_NUMBER)
+    attempts_used = 0
     won = False
-    attempts_used = 5
 
-    while counter <= 5:
-        user_num = read_number(f"Attempt {counter}/5 - Guess the number (1-20): ", 1, 20)
+    while not is_game_over(attempts_used, won, MAX_ATTEMPTS):
+        prompt = f"Attempt {attempts_used + 1}/{MAX_ATTEMPTS} - Guess the number ({MIN_NUMBER}-{MAX_NUMBER}): "
+        user_num = read_number(prompt, MIN_NUMBER, MAX_NUMBER)
+
         if not user_num.is_integer():
             print("Only whole numbers are allowed!")
             continue
 
-        if user_num < pc_num:
+        attempts_used += 1
+        result = evaluate_guess(secret, int(user_num))
+
+        if result == "low":
             print("Your guess is smaller than the secret number!")
-        elif user_num > pc_num:
+        elif result == "high":
             print("Your guess is bigger than the secret number!")
         else:
-            print(f"You won in {counter} {'attempts' if counter > 1 else 'attempt'}!")
             won = True
-            attempts_used = counter
-            break
-        counter += 1
+            print(
+                f"You won in {attempts_used} {'attempts' if attempts_used > 1 else 'attempt'}!"
+            )
 
     if not won:
-        print(f"You lost! The secret number was {pc_num}.")
+        print(f"You lost! The secret number was {secret}.")
 
-    match_result = build_match_record(pc_num, attempts_used, won)
+    match_result = build_match_record(secret, attempts_used, won)
     save_match(history_file, history_loaded, match_result)
 
+
 if __name__ == "__main__":
-    run_game()
+    try:
+        run_game()
+    except (KeyboardInterrupt, EOFError):
+        print("\nGame interrupted. Goodbye!")
