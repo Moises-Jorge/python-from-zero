@@ -13,8 +13,8 @@ from ex_2_2 import classify_rating
 from ex_2_3 import read_number
 
 if __name__ == "__main__":
+    rating = read_number("enter your rating [0-20]: ", 0, 20)
     try:
-        rating = read_number("enter your rating [0-20]: ", 0, 20)
         classification = classify_rating(rating)
     except ValueError as err:
         print(err)
